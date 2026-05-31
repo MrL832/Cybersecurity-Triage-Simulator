@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cyber Triage Simulator</title>
+  <style>
+    :root{
+      --bg: #0b0f14;
+      --panel: #0f1620;
+      --panel-2: #0c131c;
+      --border: rgba(120, 165, 220, .18);
+      --border-2: rgba(120, 165, 220, .28);
+      --text: rgba(235, 245, 255, .92);
+      --muted: rgba(235, 245, 255, .70);
+      --muted-2: rgba(235, 245, 255, .55);
+      --cyan: #27f2ff;
+      --green: #3cff94;
+      --red: #ff3b5c;
+      --amber: #ffcc66;
+
+      --shadow: 0 10px 40px rgba(0,0,0,.50);
+      --radius: 14px;
+      --radius-2: 18px;
+
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    }
+
+    *{ box-sizing: border-box; }
+    html, body{ height: 100%; }
+    body{
+      margin: 0;
+      font-family: var(--mono);
+      color: var(--text);
+      background: radial-gradient(1200px 700px at 20% -10%, rgba(39,242,255,.08), transparent 60%),
+                  radial-gradient(900px 500px at 110% 20%, rgba(60,255,148,.06), transparent 55%),
+                  var(--bg);
+    }
+
+    /* Layout */
+    .app{
+      min-height: 100dvh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 14px;
+      padding: 18px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header{
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .titleRow{
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    @media (max-width: 520px){
+      .titleRow{
+        flex-wrap: wrap;
+        justify-content: flex-start;
+      }
+    }
+
+    .title{
+      font-weight: 800;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      font-size: clamp(1.05rem, 2.2vw, 1.45rem);
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .badge{
+      font-family: var(--sans);
+      font-weight: 700;
+      letter-spacing: .06em;
+      font-size: .78rem;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(15, 22, 32, .6);
+      box-shadow: 0 0 0 1px rgba(39,242,255,.06) inset;
+      user-select: none;
+    }
+
+    .defBanner{
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(15,22,32,.9), rgba(12,19,28,.85));
+      border-radius: var(--radius-2);
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .defBanner:before{
+      content:"";
+      position:absolute;
+      inset: -1px;
+      background: radial-gradient(600px 120px at 12% 0%, rgba(39,242,255,.16), transparent 55%),
+                  radial-gradient(600px 120px at 85% 10%, rgba(60,255,148,.12), transparent 55%);
+      pointer-events:none;
+      opacity:.7;
+    }
+
+    .defBannerInner{
+      position: relative;
+      display: grid;
+      gap: 8px;
+    }
+
+    .defLabel{
+      font-family: var(--sans);
+      font-size: .78rem;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .dot{
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 3px rgba(60,255,148,.14), 0 0 18px rgba(60,255,148,.28);
+      flex: 0 0 auto;
+    }
+
+    .definition{
+      line-height: 1.35;
+      color: var(--text);
+      font-size: .98rem;
+    }
+    .definition strong{
+      color: white;
+      font-weight: 800;
+    }
+    .definition .key{
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,.2);
+      color: white;
+      margin: 2px 4px 2px 0;
+      white-space: nowrap;
+    }
+
+    main{
+      display: grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 920px){
+      main{ grid-template-columns: 1fr; }
+    }
+
+    .panel{
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(15,22,32,.9), rgba(12,19,28,.88));
+      border-radius: var(--radius-2);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      position: relative;
+    }
+    .panelHeader{
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(0,0,0,.16);
+    }
+    .panelTitle{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      font-size: .78rem;
+      color: var(--muted);
+      user-select: none;
+    }
+    .pill{
+      font-size: .72rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: rgba(0,0,0,.18);
+      user-select: none;
+    }
+
+    /* Incident feed */
+    .feed{
+      padding: 14px;
+      min-height: 320px;
+      display:flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .terminal{
+      font-size: 1rem;
+      line-height: 1.45;
+      color: rgba(232, 255, 245, .92);
+      background: rgba(0,0,0,.24);
+      border: 1px solid rgba(39,242,255,.18);
+      border-radius: var(--radius);
+      padding: 14px 14px 12px;
+      position: relative;
+      box-shadow: 0 0 0 1px rgba(60,255,148,.06) inset;
+    }
+    .terminal:before{
+      content:"";
+      position:absolute;
+      inset: 0;
+      background:
+        linear-gradient(transparent 0, rgba(0,0,0,.08) 48%, transparent 100%),
+        repeating-linear-gradient(
+          180deg,
+          rgba(255,255,255,.02) 0,
+          rgba(255,255,255,.02) 1px,
+          transparent 1px,
+          transparent 4px
+        );
+      opacity: .55;
+      pointer-events: none;
+      border-radius: var(--radius);
+    }
+
+    .typed{
+      position: relative;
+      z-index: 1;
+      white-space: pre-wrap;
+    }
+
+    .cursor{
+      display: inline-block;
+      width: .65ch;
+      margin-left: 2px;
+      background: rgba(60,255,148,.85);
+      box-shadow: 0 0 12px rgba(60,255,148,.35);
+      animation: blink 1s steps(1, end) infinite;
+      transform: translateY(2px);
+    }
+    @keyframes blink{ 50%{ opacity: 0; } }
+
+    .helper{
+      font-family: var(--sans);
+      font-size: .92rem;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      border: 1px dashed rgba(255,255,255,.12);
+      background: rgba(0,0,0,.18);
+    }
+    .helper strong{ color: white; }
+
+    /* Action panel */
+    .actions{
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+
+    .hintRow{
+      display:flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-family: var(--sans);
+      color: var(--muted-2);
+      font-size: .9rem;
+    }
+    .hintRow kbd{
+      font-family: var(--mono);
+      font-size: .78rem;
+      padding: 3px 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,.18);
+      color: var(--muted);
+    }
+
+    .zones{
+      display: grid;
+      gap: 12px;
+    }
+
+    .zoneBtn{
+      width: 100%;
+      text-align: left;
+      padding: 16px 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,.18);
+      color: white;
+      font-family: var(--mono);
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 0 0 1px rgba(39,242,255,.07) inset;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease, box-shadow .12s ease;
+      user-select: none;
+      outline: none;
+    }
+
+    .zoneBtn small{
+      display:block;
+      font-family: var(--sans);
+      font-weight: 600;
+      letter-spacing: normal;
+      text-transform: none;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.25;
+    }
+
+    .zoneBtn:hover{
+      transform: translateY(-1px);
+      border-color: var(--border-2);
+      box-shadow: 0 0 0 1px rgba(39,242,255,.12) inset, 0 0 28px rgba(39,242,255,.08);
+      background: rgba(39,242,255,.06);
+    }
+    .zoneBtn:active{ transform: translateY(0px) scale(.99); }
+    .zoneBtn:focus-visible{
+      box-shadow: 0 0 0 2px rgba(39,242,255,.65), 0 0 0 1px rgba(39,242,255,.12) inset;
+    }
+    .zoneBtn[disabled]{
+      opacity: .55;
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    .zoneBtn[data-kind="ATTACK"]{ border-left: 6px solid rgba(39,242,255,.70); }
+    .zoneBtn[data-kind="DAMAGE"]{ border-left: 6px solid rgba(255,204,102,.75); }
+    .zoneBtn[data-kind="UNAUTHORISED_ACCESS"]{ border-left: 6px solid rgba(60,255,148,.65); }
+
+    /* Feedback flashes */
+    @keyframes successPulse{
+      0%{ box-shadow: 0 0 0 1px rgba(60,255,148,.14) inset, 0 0 0 rgba(60,255,148,0); }
+      40%{ box-shadow: 0 0 0 1px rgba(60,255,148,.34) inset, 0 0 35px rgba(60,255,148,.25); }
+      100%{ box-shadow: 0 0 0 1px rgba(39,242,255,.10) inset, 0 0 0 rgba(60,255,148,0); }
+    }
+    @keyframes errorPulse{
+      0%{ box-shadow: 0 0 0 1px rgba(255,59,92,.14) inset, 0 0 0 rgba(255,59,92,0); }
+      40%{ box-shadow: 0 0 0 1px rgba(255,59,92,.34) inset, 0 0 35px rgba(255,59,92,.22); }
+      100%{ box-shadow: 0 0 0 1px rgba(39,242,255,.10) inset, 0 0 0 rgba(255,59,92,0); }
+    }
+
+    .flashSuccess{
+      border-color: rgba(60,255,148,.6) !important;
+      background: rgba(60,255,148,.08) !important;
+      animation: successPulse .55s ease;
+    }
+    .flashError{
+      border-color: rgba(255,59,92,.62) !important;
+      background: rgba(255,59,92,.08) !important;
+      animation: errorPulse .55s ease;
+    }
+
+    /* Footer */
+    footer{
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,.18);
+      border-radius: var(--radius-2);
+      box-shadow: var(--shadow);
+      padding: 12px 14px;
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .stat{
+      display:flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 180px;
+    }
+    .statLabel{
+      font-family: var(--sans);
+      font-size: .76rem;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--muted-2);
+    }
+    .statValue{
+      font-size: 1.05rem;
+      color: white;
+      font-weight: 900;
+    }
+    .budget{
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Overlay */
+    .overlay{
+      position: fixed;
+      inset: 0;
+      display:none;
+      place-items: center;
+      background: rgba(0,0,0,.72);
+      backdrop-filter: blur(6px);
+      padding: 18px;
+      z-index: 50;
+    }
+    .overlay.show{ display:grid; }
+    .modal{
+      width: min(760px, 100%);
+      border-radius: 18px;
+      border: 1px solid rgba(39,242,255,.20);
+      background: linear-gradient(180deg, rgba(15,22,32,.96), rgba(12,19,28,.93));
+      box-shadow: 0 18px 70px rgba(0,0,0,.65);
+      overflow: hidden;
+    }
+    .modalHeader{
+      padding: 16px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      display:flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modalHeader h2{
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    .modalBody{
+      padding: 14px 16px 16px;
+      display:grid;
+      gap: 12px;
+      font-family: var(--sans);
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .modalBody strong{ color: white; }
+    .modalGrid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 680px){
+      .modalGrid{ grid-template-columns: 1fr; }
+    }
+    .bigStat{
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,.18);
+      padding: 12px;
+    }
+    .bigStat .k{
+      font-size: .78rem;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--muted-2);
+      margin-bottom: 6px;
+    }
+    .bigStat .v{
+      font-family: var(--mono);
+      font-weight: 900;
+      font-size: 1.25rem;
+      color: white;
+    }
+
+    .ctaRow{
+      display:flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .btn{
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(39,242,255,.10);
+      color: white;
+      padding: 10px 12px;
+      font-family: var(--sans);
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease, box-shadow .12s ease;
+      user-select:none;
+    }
+    .btn:hover{
+      transform: translateY(-1px);
+      border-color: rgba(39,242,255,.5);
+      box-shadow: 0 0 28px rgba(39,242,255,.12);
+      background: rgba(39,242,255,.14);
+    }
+    .btn:active{ transform: translateY(0px) scale(.99); }
+    .btn.secondary{
+      background: rgba(0,0,0,.12);
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce){
+      .cursor{ animation: none; }
+      .zoneBtn, .btn{ transition: none; }
+      .flashSuccess, .flashError{ animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="titleRow">
+        <div class="title">
+          <span>CYBER TRIAGE SIMULATOR</span>
+          <span class="badge" aria-hidden="true">GCSE • Computer Science</span>
+        </div>
+        <div class="badge" id="statusBadge" aria-live="polite">Booting…</div>
+      </div>
+
+      <section class="defBanner" aria-label="GCSE definition reference">
+        <div class="defBannerInner">
+          <div class="defLabel"><span class="dot" aria-hidden="true"></span> Official GCSE reference</div>
+          <div class="definition">
+            <strong>Cybersecurity</strong> consists of the <strong>processes, practices, and technologies</strong> designed to protect
+            <strong>networks</strong>, <strong>computers</strong>, <strong>programs</strong>, and <strong>data</strong> from:
+            <span class="key">Attack</span>
+            <span class="key">Damage</span>
+            <span class="key">Unauthorised Access</span>
+          </div>
+        </div>
+      </section>
+    </header>
+
+    <main>
+      <!-- Left panel: incident feed -->
+      <section class="panel" aria-label="Incident feed">
+        <div class="panelHeader">
+          <div class="panelTitle">Incident Feed</div>
+          <div class="pill" id="ticketPill">Ticket: —</div>
+        </div>
+        <div class="feed">
+          <div class="terminal" role="region" aria-label="Active ticket terminal">
+            <div class="typed" id="typedText" aria-live="polite"></div><span class="cursor" id="cursor" aria-hidden="true"></span>
+          </div>
+
+          <div class="helper" id="helperBox" role="status" aria-live="polite">
+            Classify the incident. <strong>Tip:</strong> If someone is trying to break in, that’s usually <strong>[ATTACK]</strong>.
+          </div>
+        </div>
+      </section>
+
+      <!-- Right panel: drop-zone buttons -->
+      <section class="panel" aria-label="Classification actions">
+        <div class="panelHeader">
+          <div class="panelTitle">Classify Ticket</div>
+          <div class="pill" id="actionPill">Click a category</div>
+        </div>
+        <div class="actions">
+          <div class="hintRow" aria-hidden="true">
+            <span><kbd>1</kbd> Attack</span>
+            <span><kbd>2</kbd> Damage</span>
+            <span><kbd>3</kbd> Unauthorised Access</span>
+          </div>
+
+          <div class="zones" role="group" aria-label="Categories">
+            <button class="zoneBtn" data-kind="ATTACK" id="btnAttack" type="button">
+              [ATTACK]
+              <small>Malicious attempts to break, disrupt, or exploit systems (e.g., brute force, SQL injection).</small>
+            </button>
+
+            <button class="zoneBtn" data-kind="DAMAGE" id="btnDamage" type="button">
+              [DAMAGE]
+              <small>Harm to hardware or data (e.g., files encrypted or corrupted by malware, data overwritten or lost).</small>
+            </button>
+
+            <button class="zoneBtn" data-kind="UNAUTHORISED_ACCESS" id="btnUA" type="button">
+              [UNAUTHORISED ACCESS]
+              <small>Accessing or copying data without permission (e.g., stolen credentials, USB copying).</small>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="stat">
+        <div class="statLabel">Tickets resolved</div>
+        <div class="statValue" id="progressText">0/0</div>
+      </div>
+      <div class="stat">
+        <div class="statLabel">Budget</div>
+        <div class="statValue budget" id="budgetText">£0</div>
+      </div>
+      <div class="stat">
+        <div class="statLabel">Outcome</div>
+        <div class="statValue" id="outcomeText">—</div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Shift complete overlay -->
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modalHeader">
+        <h2 id="modalTitle">Shift Complete</h2>
+        <div class="badge" id="finalBadge">Summary</div>
+      </div>
+      <div class="modalBody">
+        <p>
+          Nice work, Analyst. By correctly classifying incidents, you’ve protected
+          <strong>networks</strong>, <strong>computers</strong>, <strong>programs</strong>, and <strong>data</strong> from:
+          <strong>Attack</strong>, <strong>Damage</strong>, and <strong>Unauthorised Access</strong>.
+        </p>
+        <div class="modalGrid">
+          <div class="bigStat">
+            <div class="k">Tickets resolved</div>
+            <div class="v" id="finalTickets">0</div>
+          </div>
+          <div class="bigStat">
+            <div class="k">Final budget</div>
+            <div class="v" id="finalBudget">£0</div>
+          </div>
+        </div>
+        <div class="ctaRow">
+          <button class="btn" type="button" id="restartBtn">Restart Simulation</button>
+          <button class="btn secondary" type="button" id="closeBtn">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Cyber Triage Simulator (single-file, vanilla JS)
+     * Spec categories: ATTACK, DAMAGE, UNAUTHORISED ACCESS
+     */
+    (function(){
+      const TARGET_CORRECT = 10;
+
+      const incidents = [
+        {
+          text: "ALERT: A brute-force script is actively flooding our firewall with 10,000 password attempts per second.",
+          correctCategory: "ATTACK"
+        },
+        {
+          text: "ALERT: A fast-spreading virus has corrupted critical system files on multiple classroom PCs, causing them to crash and lose unsaved work.",
+          correctCategory: "DAMAGE"
+        },
+        {
+          text: "SECURITY NOTICE: A visitor was spotted in the HR office copying employee payroll files onto a USB drive without permission.",
+          correctCategory: "UNAUTHORISED_ACCESS"
+        },
+        {
+          text: "ALERT: Ransomware has encrypted all student coursework files on the network shares.",
+          correctCategory: "DAMAGE"
+        },
+        {
+          text: "ALERT: An SQL injection attempt was detected on the school login portal web form.",
+          correctCategory: "ATTACK"
+        },
+        {
+          text: "REPORT: A former employee's active login credentials were used to download student medical records at 3:00 AM.",
+          correctCategory: "UNAUTHORISED_ACCESS"
+        },
+        {
+          text: "ALERT: A phishing email campaign is targeting staff with a fake 'Password Expiry' link designed to steal usernames and passwords.",
+          correctCategory: "ATTACK"
+        },
+        {
+          text: "ALERT: Our website is being hit with a denial-of-service flood, causing the school portal to become unavailable for students.",
+          correctCategory: "ATTACK"
+        },
+        {
+          text: "REPORT: A malicious USB drive infected a PC and automatically deleted the shared 'Exam Revision' folder contents.",
+          correctCategory: "DAMAGE"
+        },
+        {
+          text: "SECURITY NOTICE: A student used a teacher’s unattended, logged-in computer to view confidential predicted grades.",
+          correctCategory: "UNAUTHORISED_ACCESS"
+        },
+        {
+          text: "ALERT: A keylogger malware infection has been discovered on a library PC, capturing everything users type.",
+          correctCategory: "ATTACK"
+        },
+        {
+          text: "REPORT: A script ran using admin permissions and overwrote the school's timetable database with random data, corrupting records.",
+          correctCategory: "DAMAGE"
+        },
+        {
+          text: "SECURITY NOTICE: An attacker accessed the admin panel using a leaked password and created a new hidden administrator account.",
+          correctCategory: "UNAUTHORISED_ACCESS"
+        },
+        {
+          text: "ALERT: A bot is repeatedly scanning our network for open ports and known vulnerabilities on servers.",
+          correctCategory: "ATTACK"
+        },
+        {
+          text: "REPORT: Malware has altered system settings and disabled antivirus on multiple PCs, leaving them unstable and repeatedly crashing.",
+          correctCategory: "DAMAGE"
+        },
+        {
+          text: "SECURITY NOTICE: Someone guessed the Wi‑Fi password and connected to the staff network without permission.",
+          correctCategory: "UNAUTHORISED_ACCESS"
+        }
+      ];
+
+      // Elements
+      const el = {
+        statusBadge: document.getElementById("statusBadge"),
+        ticketPill: document.getElementById("ticketPill"),
+        actionPill: document.getElementById("actionPill"),
+        typedText: document.getElementById("typedText"),
+        cursor: document.getElementById("cursor"),
+        helperBox: document.getElementById("helperBox"),
+        progressText: document.getElementById("progressText"),
+        budgetText: document.getElementById("budgetText"),
+        outcomeText: document.getElementById("outcomeText"),
+        btnAttack: document.getElementById("btnAttack"),
+        btnDamage: document.getElementById("btnDamage"),
+        btnUA: document.getElementById("btnUA"),
+        overlay: document.getElementById("overlay"),
+        finalTickets: document.getElementById("finalTickets"),
+        finalBudget: document.getElementById("finalBudget"),
+        restartBtn: document.getElementById("restartBtn"),
+        closeBtn: document.getElementById("closeBtn"),
+      };
+
+      const buttons = [
+        { kind: "ATTACK", el: el.btnAttack },
+        { kind: "DAMAGE", el: el.btnDamage },
+        { kind: "UNAUTHORISED_ACCESS", el: el.btnUA },
+      ];
+
+      // Game state
+      let deck = [];
+      let index = 0;      // index into deck (randomised order)
+      let resolved = 0;   // number of correct answers this run
+      let budget = 0;
+      let isTyping = false;
+      let lockInput = false;
+      let typeTimer = null;
+
+      function shuffle(arr){
+        // Fisher–Yates shuffle
+        const a = arr.slice();
+        for(let i = a.length - 1; i > 0; i--){
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function formatGBP(amount){
+        const sign = amount < 0 ? "-" : "";
+        const abs = Math.abs(amount);
+        return `${sign}£${abs.toString()}`;
+      }
+
+      function setHelper(message, tone){
+        el.helperBox.innerHTML = message;
+        el.helperBox.style.borderColor =
+          tone === "good" ? "rgba(60,255,148,.32)" :
+          tone === "bad"  ? "rgba(255,59,92,.30)" :
+                           "rgba(255,255,255,.12)";
+      }
+
+      function setOutcome(text, tone){
+        el.outcomeText.textContent = text;
+        el.outcomeText.style.color =
+          tone === "good" ? "rgba(60,255,148,.95)" :
+          tone === "bad"  ? "rgba(255,59,92,.95)" :
+          tone === "warn" ? "rgba(255,204,102,.95)" :
+                           "white";
+      }
+
+      function setButtonsEnabled(enabled){
+        buttons.forEach(b => b.el.disabled = !enabled);
+        el.actionPill.textContent = enabled ? "Click a category" : "Stand by…";
+      }
+
+      function flash(btnEl, isSuccess){
+        btnEl.classList.remove("flashSuccess", "flashError");
+        // Force reflow so repeated animations always fire
+        void btnEl.offsetWidth;
+        btnEl.classList.add(isSuccess ? "flashSuccess" : "flashError");
+        window.setTimeout(() => btnEl.classList.remove("flashSuccess", "flashError"), 580);
+      }
+
+      function helperFor(category){
+        switch(category){
+          case "ATTACK":
+            return `Remember: <strong>Attack</strong> = attempts to break in, disrupt, or exploit systems (e.g., brute force, phishing, SQL injection).`;
+          case "DAMAGE":
+            return `Remember: <strong>Damage</strong> = harm to hardware or data (e.g., corruption, deletion, ransomware encryption).`;
+          case "UNAUTHORISED_ACCESS":
+            return `Remember: <strong>Unauthorised Access</strong> = viewing/copying data without permission (e.g., stolen credentials, USB copying).`;
+          default:
+            return `Use the definition banner as your reference.`;
+        }
+      }
+
+      function clearTypeTimer(){
+        if(typeTimer){
+          window.clearInterval(typeTimer);
+          typeTimer = null;
+        }
+      }
+
+      function typeText(text){
+        clearTypeTimer();
+        isTyping = true;
+        setButtonsEnabled(false);
+        el.statusBadge.textContent = "Incoming ticket…";
+        el.cursor.style.display = "inline-block";
+
+        el.typedText.textContent = "";
+        let i = 0;
+        const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const interval = prefersReduced ? 0 : 18;
+
+        if(interval === 0){
+          el.typedText.textContent = text;
+          finishTyping();
+          return;
+        }
+
+        typeTimer = window.setInterval(() => {
+          i++;
+          el.typedText.textContent = text.slice(0, i);
+          if(i >= text.length){
+            finishTyping();
+          }
+        }, interval);
+      }
+
+      function finishTyping(){
+        clearTypeTimer();
+        isTyping = false;
+        el.statusBadge.textContent = "Awaiting classification";
+        setButtonsEnabled(true);
+        window.setTimeout(() => {
+          el.cursor.style.display = "none";
+        }, 600);
+      }
+
+      function updateUI(){
+        const total = TARGET_CORRECT;
+        el.progressText.textContent = `${resolved}/${total}`;
+        el.budgetText.textContent = formatGBP(budget);
+        el.ticketPill.textContent = resolved >= total ? "Ticket: —" : `Ticket: ${resolved + 1}/${total}`;
+      }
+
+      function showOverlay(){
+        el.finalTickets.textContent = `${resolved}/${TARGET_CORRECT}`;
+        el.finalBudget.textContent = formatGBP(budget);
+        el.overlay.classList.add("show");
+        el.restartBtn.focus();
+      }
+
+      function hideOverlay(){
+        el.overlay.classList.remove("show");
+      }
+
+      function loadTicket(){
+        updateUI();
+        setOutcome("—", "neutral");
+        setHelper('Classify the incident. <strong>Tip:</strong> If someone is trying to break in, that’s usually <strong>[ATTACK]</strong>.', "neutral");
+
+        if(resolved >= TARGET_CORRECT){
+          el.statusBadge.textContent = "Shift complete";
+          setButtonsEnabled(false);
+          window.setTimeout(showOverlay, 350);
+          return;
+        }
+
+        // If we've run out of unique tickets, reshuffle and keep going (shouldn't happen with 15+ and target 10,
+        // but this keeps the app resilient if you change counts later).
+        if(index >= deck.length){
+          deck = shuffle(incidents);
+          index = 0;
+        }
+
+        const ticket = deck[index];
+        typeText(ticket.text);
+      }
+
+      function handleChoice(chosen, btnEl){
+        if(lockInput || isTyping) return;
+        lockInput = true;
+
+        const ticket = deck[index];
+        const correct = (chosen === ticket.correctCategory);
+
+        if(correct){
+          budget += 100;
+          resolved += 1;
+          setOutcome("Correct: Ticket resolved (+£100)", "good");
+          setHelper(`<strong>Correct.</strong> That incident fits <strong>[${chosen.split("_").join(" ")}]</strong>. Next ticket incoming…`, "good");
+          flash(btnEl, true);
+
+          // Move on after a crisp moment
+          window.setTimeout(() => {
+            index += 1;
+            lockInput = false;
+            loadTicket();
+          }, 680);
+        }else{
+          budget -= 50;
+          setOutcome("Incorrect: Try again (-£50)", "bad");
+          setHelper(helperFor(ticket.correctCategory), "bad");
+          flash(btnEl, false);
+          updateUI();
+          window.setTimeout(() => { lockInput = false; }, 240);
+        }
+      }
+
+      // Click wiring
+      buttons.forEach(({kind, el: btnEl}) => {
+        btnEl.addEventListener("click", () => handleChoice(kind, btnEl));
+
+        // Drag/drop affordance (optional): users can drag selected text onto a button
+        btnEl.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          if(btnEl.disabled) return;
+          btnEl.style.borderColor = "rgba(39,242,255,.55)";
+          btnEl.style.background = "rgba(39,242,255,.08)";
+        });
+        btnEl.addEventListener("dragleave", () => {
+          btnEl.style.borderColor = "";
+          btnEl.style.background = "";
+        });
+        btnEl.addEventListener("drop", (e) => {
+          e.preventDefault();
+          btnEl.style.borderColor = "";
+          btnEl.style.background = "";
+          handleChoice(kind, btnEl);
+        });
+      });
+
+      // Keyboard shortcuts: 1/2/3
+      window.addEventListener("keydown", (e) => {
+        if(el.overlay.classList.contains("show")){
+          if(e.key === "Escape") hideOverlay();
+          return;
+        }
+        if(e.key === "1") el.btnAttack.click();
+        if(e.key === "2") el.btnDamage.click();
+        if(e.key === "3") el.btnUA.click();
+      });
+
+      // Overlay controls
+      el.restartBtn.addEventListener("click", () => {
+        hideOverlay();
+        deck = shuffle(incidents);
+        index = 0;
+        resolved = 0;
+        budget = 0;
+        lockInput = false;
+        loadTicket();
+      });
+      el.closeBtn.addEventListener("click", hideOverlay);
+      el.overlay.addEventListener("click", (e) => {
+        if(e.target === el.overlay) hideOverlay();
+      });
+
+      // Start
+      el.statusBadge.textContent = "Ready";
+      deck = shuffle(incidents);
+      updateUI();
+      loadTicket();
+    })();
+  </script>
+</body>
+</html>
